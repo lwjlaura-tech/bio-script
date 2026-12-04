@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BioScript IDE — Entorno de Simulación Microbiológica</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">🧬</div>
+      <div>
+        <h1>BIOSCRIPT IDE</h1>
+        <p class="subtitle">Entorno de simulación microbiológica (Léxico · Sintáctico · Semántico · Ejecución)</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="status-pill" id="statusPill">
+        <span class="status-dot"></span>
+        <span>Estado: <strong id="statusText">Listo</strong></span>
+      </div>
+
+      <select id="presetSelect" class="select-control" aria-label="Cargar ejemplo">
+        <option value="sim_penicilina">SIMULACION: Penicilina (Válido)</option>
+        <option value="sim_repetir">SIMULACION: Dos dosis con repetir (Válido)</option>
+        <option value="sim_errores">SIMULACION: 10 errores semánticos</option>
+        <option value="lab_penicilina">laboratorio: Resistencia AFD (Válido)</option>
+        <option value="lab_competencia">laboratorio: Dos bacterias sin curar</option>
+      </select>
+
+      <button type="button" class="btn btn-secondary" id="btnReset" title="Restablecer ejemplo actual">Restablecer</button>
+      <button type="button" class="btn btn-secondary" id="btnClear" title="Vaciar editor">Limpiar</button>
+      <button type="button" class="btn btn-primary" id="btnRun" title="Ejecutar (Ctrl + Enter)">▶ Ejecutar</button>
+    </div>
+  </header>
+
+  <div id="protocolWarning" class="warning-banner hidden">
+    ⚠️ Abriste <code>index.html</code> como archivo local (<code>file://</code>). Para ejecutar PHP, coloca la carpeta en
+    <code>xampp/htdocs/bioscript_ide/</code> y ábrela en <strong>http://localhost/bioscript_ide/</strong> (o ejecuta
+    <code>php -S localhost:8000</code> en esta carpeta).
+  </div>
+
+  <main class="workspace">
+    <!-- PANEL IZQUIERDO: EDITOR -->
+    <section class="card panel-editor">
+      <div class="card-header">
+        <div>
+          <h2>Código fuente</h2>
+          <span class="badge badge-neutral" id="modeBadge">Modo detectado: SIMULACION</span>
+        </div>
+        <span class="hint">Atajo: Ctrl + Enter</span>
+      </div>
+
+      <div class="editor-shell">
+        <div class="line-numbers" id="lineNumbers" aria-hidden="true">1</div>
+        <textarea
+          id="codeEditor"
+          class="code-input"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          aria-label="Editor de código BioScript"
+        ></textarea>
+      </div>
+    </section>
+
+    <!-- PANEL DERECHO: VISTA DE SIMULACION (CANVAS + BITACORA TEXTUAL) -->
+    <section class="card panel-sim">
+      <div class="card-header">
+        <div>
+          <h2>Vista de simulación</h2>
+          <span class="badge badge-info" id="canvasSubtitle">Placa de Petri + Gráfica (600 × 400)</span>
+        </div>
+        <div class="view-switcher" role="group" aria-label="Modo de visualización">
+          <button type="button" class="chip active" data-view="mixto">Visual + Texto</button>
+          <button type="button" class="chip" data-view="canvas">Solo Canvas</button>
+          <button type="button" class="chip" data-view="texto">Solo Texto</button>
+        </div>
+      </div>
+
+      <div class="sim-body">
+        <!-- BLOQUE VISUAL CANVAS -->
+        <div id="visualSection" class="visual-section">
+          <div class="canvas-wrapper">
+            <canvas id="simCanvas" width="600" height="400">
+              Tu navegador no soporta el elemento Canvas de HTML5.
+            </canvas>
+          </div>
+
+          <div class="player-bar" id="playerBar">
+            <button type="button" class="btn btn-sm btn-primary" id="btnPlay" disabled>▶ Reproducir</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnRestart" disabled>⏮ Reiniciar</button>
+            <input type="range" id="timeSlider" min="0" max="0" value="0" disabled aria-label="Línea de tiempo">
+            <span class="time-readout" id="timeReadout">0.0 h</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnSpeed" disabled>1× </button>
+          </div>
+        </div>
+
+        <!-- RESUMEN Y BITACORA TEXTUAL ENTENDIBLE -->
+        <div id="textSection" class="text-section">
+          <div class="summary-strip" id="summaryStrip">
+            <div class="metric">
+              <span class="metric-label">Inicio</span>
+              <strong id="mInicial">—</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Pico</span>
+              <strong id="mPico">—</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Final</span>
+              <strong id="mFinal">—</strong>
+            </div>
+            <div class="metric metric-wide">
+              <span class="metric-label">Resultado</span>
+              <strong id="mEstado">Esperando ejecución</strong>
+            </div>
+          </div>
+
+          <div class="log-box">
+            <div class="log-header">
+              <span>Bitácora textual de la simulación</span>
+              <span id="logCount" class="badge badge-neutral">0 eventos</span>
+            </div>
+            <div id="simTextLog" class="sim-log">
+              <p class="empty-msg">Presiona <strong>Ejecutar</strong> para correr el analizador y ver la simulación paso a paso.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PANEL INFERIOR: RESULTADOS DEL INTERPRETE (4 PESTANAS) -->
+  <section class="card panel-results">
+    <div class="card-header results-header">
+      <h2>Resultados del intérprete</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="lexico" role="tab">
+          Análisis léxico <span class="tab-pill" id="pillLexico">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="sintactico" role="tab">
+          Análisis sintáctico <span class="tab-pill" id="pillSintactico">—</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="semantico" role="tab">
+          Análisis semántico <span class="tab-pill" id="pillSemantico">—</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="ejecucion" role="tab">
+          Ejecución <span class="tab-pill" id="pillEjecucion">—</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="tab-panels">
+      <!-- TAB 1: LEXICO -->
+      <div class="tab-panel active" id="tab-lexico">
+        <div id="lexicoErrorBox"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Nombre del token</th>
+                <th>Lexema</th>
+                <th>Línea</th>
+                <th>Columna</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyLexico">
+              <tr><td colspan="5" class="empty-cell">Los resultados del análisis léxico se mostrarán cuando se ejecute el programa.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: SINTACTICO -->
+      <div class="tab-panel" id="tab-sintactico">
+        <div id="sintacticoErrorBox"></div>
+        <p class="section-caption" id="sintacticoCaption">Transiciones del autómata / parser sintáctico:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Paso</th>
+                <th>Estado actual</th>
+                <th>Token</th>
+                <th>Lexema</th>
+                <th>Estado siguiente</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySintactico">
+              <tr><td colspan="5" class="empty-cell">Los resultados del análisis sintáctico se mostrarán cuando se ejecute el programa.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: SEMANTICO -->
+      <div class="tab-panel" id="tab-semantico">
+        <div id="semanticoErrorBox"></div>
+        <p class="section-caption">Tabla de símbolos del programa:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Lexema</th>
+                <th>Token</th>
+                <th>Tipo</th>
+                <th>Valor</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySemantico">
+              <tr><td colspan="5" class="empty-cell">Los resultados del análisis semántico se mostrarán cuando se ejecute el programa.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: EJECUCION -->
+      <div class="tab-panel" id="tab-ejecucion">
+        <div id="ejecucionErrorBox"></div>
+        <div class="exec-meta" id="execMeta">
+          <span>Estado de ejecución: <strong id="execStatusText">Sin ejecutar</strong></span>
+          <span>Eventos generados: <strong id="execEventsCount">0</strong></span>
+          <span>Pasos simulados: <strong id="execStepsCount">0</strong></span>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnCopyJson" disabled>Copiar JSON</button>
+        </div>
+        <p class="section-caption">Arreglo / Objeto de simulación generado por el Ejecutor PHP (JSON):</p>
+        <pre id="execJsonOutput" class="json-pre">Los resultados de la ejecución se mostrarán cuando se ejecute el programa.</pre>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    BioScript EDU — Lenguaje de Dominio Específico para Microbiología · Equipo: Sebastian, Wily, Alexys
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

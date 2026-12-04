@@ -1,0 +1,9 @@
+laboratorio 'Competencia sin antibiotico' {
+    microscopio {
+        agregar bacteria 'E.coli' 400;
+        agregar bacteria 'S.aureus' 320;
+        temperatura 37;
+        tiempo 16;
+    }
+    observar;
+}

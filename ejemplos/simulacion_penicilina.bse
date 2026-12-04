@@ -1,0 +1,11 @@
+SIMULACION "Resistencia a la Penicilina" {
+    bacteria ecoli { poblacion: 500 celulas }
+    antibiotico penicilina { concentracion: 60 mg }
+    placa petri1 { capacidad: 8000 celulas }
+    Variable(dosisTratamiento, 72);
+
+    sembrar ecoli en petri1 cantidad 500;
+    observar 6 h cada 1 h;
+    aplicar penicilina en petri1 dosis dosisTratamiento;
+    observar 10 h cada 1 h;
+}

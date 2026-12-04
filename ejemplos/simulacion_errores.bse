@@ -1,0 +1,18 @@
+SIMULACION "Errores semanticos de la tabla" {
+    bacteria b1 { poblacion: 100 celulas }
+    antibiotico a1 { concentracion: 5 mg }
+    placa p1 { capacidad: 1000 celulas }
+    Variable(n);
+    Variable(texto, "alto");
+
+    sembrar b2 en p1 cantidad 100;
+    aplicar a1 en p2 dosis 5;
+    sembrar a1 en p1 cantidad 100;
+    sembrar b1 en a1 cantidad 100;
+    aplicar a1 en p1 dosis n;
+    aplicar a1 en p1 dosis texto;
+    sembrar b1 en p1 cantidad 1.5;
+    observar 10 h cada 0 h;
+    esperar 5 mg cada 1 h;
+    repetir 2.5 veces { }
+}

@@ -1,0 +1,13 @@
+laboratorio 'Resistencia a la Penicilina' {
+    microscopio {
+        agregar bacteria 'E.coli' 500;
+        temperatura 37;
+        tiempo 20;
+    }
+    curar {
+        antibiotico 'Penicilina';
+        poder 80;
+        hora 6;
+    }
+    observar;
+}
