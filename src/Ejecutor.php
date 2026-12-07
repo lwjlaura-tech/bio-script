@@ -2,17 +2,18 @@
 class Ejecutor
 {
     private const PALETA = [
-        '#10b981', // verde esmeralda
-        '#f59e0b', // ambar
-        '#8b5cf6', // violeta
-        '#ec4899', // rosa
-        '#06b6d4', // cian
-        '#ef4444'  // rojo coral
+        '#10b981',
+        '#f59e0b',
+        '#8b5cf6',
+        '#ec4899',
+        '#06b6d4',
+        '#ef4444'
     ];
 
     private TablaSimbolos $tablaSimbolos;
     private ?array $resultado = null;
     private ?array $error = null;
+    private bool $usoMotorIA = false;
 
     public function __construct(?TablaSimbolos $tablaSimbolos = null)
     {
@@ -34,15 +35,11 @@ class Ejecutor
         return $this->tablaSimbolos;
     }
 
-    /* --------------------------------------------------------
-     * EJECUCION MODO LABORATORIO
-     * Reutiliza Tokenizador fresco, siguiendo el Manual 2.
-     * --------------------------------------------------------
-     */
     public function EjecutarLaboratorio(string $codigo, TablaLexica $tablaLexica): bool
     {
         $this->resultado = null;
         $this->error = null;
+        $this->usoMotorIA = false;
         $this->tablaSimbolos = new TablaSimbolos();
 
         $tokenizador = new Tokenizador($codigo, $tablaLexica);
@@ -77,10 +74,10 @@ class Ejecutor
                 $titulo = (string) ($tNombre->lexema ?? $titulo);
                 $this->tablaSimbolos->Insertar('experimento', $titulo, 'asignado', 'CADENA', LABORATORIO);
             } elseif ($token->token === AGREGAR) {
-                $tokenizador->getToken(); // bacteria
-                $tBac = $tokenizador->getToken(); // CADENA
-                $tCant = $tokenizador->getToken(); // NUM
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
+                $tBac = $tokenizador->getToken();
+                $tCant = $tokenizador->getToken();
+                $tokenizador->getToken();
                 $nombre = (string) $tBac->lexema;
                 $cant = (int) round((float) $tCant->lexema);
                 if (isset($bacteriasIniciales[$nombre])) {
@@ -91,38 +88,37 @@ class Ejecutor
                 $this->tablaSimbolos->Insertar($nombre, $bacteriasIniciales[$nombre], 'asignado', 'bacteria', BACTERIA);
             } elseif ($token->token === TEMPERATURA) {
                 $tVal = $tokenizador->getToken();
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
                 $temperatura = (float) $tVal->lexema;
                 $this->tablaSimbolos->Insertar('temperatura', $temperatura, 'asignado', 'NUM', TEMPERATURA);
             } elseif ($token->token === TIEMPO) {
                 $tVal = $tokenizador->getToken();
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
                 $tiempo = (int) round((float) $tVal->lexema);
                 $this->tablaSimbolos->Insertar('tiempo', $tiempo, 'asignado', 'NUM', TIEMPO);
             } elseif ($token->token === ANTIBIOTICO) {
                 $tVal = $tokenizador->getToken();
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
                 $antibiotico = (string) $tVal->lexema;
                 $this->tablaSimbolos->Insertar('antibiotico', $antibiotico, 'asignado', 'CADENA', ANTIBIOTICO);
             } elseif ($token->token === PODER) {
                 $tVal = $tokenizador->getToken();
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
                 $poder = (float) $tVal->lexema;
                 $this->tablaSimbolos->Insertar('poder', $poder, 'asignado', 'NUM', PODER);
             } elseif ($token->token === NUTRIENTES) {
                 $tVal = $tokenizador->getToken();
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
                 $nutrientes = (float) $tVal->lexema;
                 $this->tablaSimbolos->Insertar('nutrientes', $nutrientes, 'asignado', 'NUM', NUTRIENTES);
             } elseif ($token->token === HORA) {
                 $tVal = $tokenizador->getToken();
-                $tokenizador->getToken(); // ;
+                $tokenizador->getToken();
                 $horaCurar = (int) round((float) $tVal->lexema);
                 $this->tablaSimbolos->Insertar('hora', $horaCurar, 'asignado', 'NUM', HORA);
             }
         }
 
-        // Modelo biologico didactico (logistico + factor termico + accion antibiotica)
         $poblaciones = [];
         $colores = [];
         $idxColor = 0;
@@ -135,8 +131,9 @@ class Ejecutor
             $totalInicial += $cant;
         }
 
+        $capacidadBase = max(4000, $totalInicial * 18);
         $factorNutrientes = $nutrientes / 100.0;
-        $capacidad = max(500, (int) round(max(4000, $totalInicial * 18) * $factorNutrientes));
+        $capacidad = max(500, (int) round($capacidadBase * $factorNutrientes));
         $factorTermico = max(0.06, exp(-pow(($temperatura - 37.0) / 14.0, 2)));
         $tasaCrecimiento = 0.36 * $factorTermico;
 
@@ -231,11 +228,23 @@ class Ejecutor
                 if ($valor <= 0.0) {
                     continue;
                 }
-                $crecimiento = $tasaCrecimiento * $valor * max(0.0, 1.0 - ($totalPrevio / $capacidad));
-                $muerte = $tasaMuerte * $valor;
-                $nuevo = $valor + $crecimiento - $muerte;
-                if ($nuevo < 1.0 && $tasaMuerte > $tasaCrecimiento) {
-                    $nuevo = 0.0;
+                $predIA = $this->ConsultarModeloIA(
+                    (float) $temperatura,
+                    $nutrientes,
+                    $efectividadActual,
+                    $valor,
+                    (float) $capacidadBase
+                );
+
+                if ($predIA !== null) {
+                    $nuevo = $predIA;
+                } else {
+                    $crecimiento = $tasaCrecimiento * $valor * max(0.0, 1.0 - ($totalPrevio / $capacidad));
+                    $muerte = $tasaMuerte * $valor;
+                    $nuevo = $valor + $crecimiento - $muerte;
+                    if ($nuevo < 1.0 && $tasaMuerte > $tasaCrecimiento) {
+                        $nuevo = 0.0;
+                    }
                 }
                 $poblaciones[$nombre] = max(0.0, min($capacidad, $nuevo));
             }
@@ -320,7 +329,8 @@ class Ejecutor
             'parametros' => [
                 'temperatura'        => $temperatura,
                 'duracionTotalHoras' => (float) $tiempo,
-                'capacidadMaxima'    => $capacidad
+                'capacidadMaxima'    => $capacidad,
+                'motorBiologico'     => $this->usoMotorIA ? 'IA RandomForest (Python)' : 'Modelo Matematico (PHP)'
             ],
             'entidades' => [
                 'bacterias'    => $entidadesBacterias,
@@ -348,35 +358,30 @@ class Ejecutor
         return true;
     }
 
-    /* --------------------------------------------------------
-     * EJECUCION MODO SIMULACION
-     * Recorre los nodos validados secuencialmente, resolviendo
-     * variables en tiempo de ejecucion y ejecutando repetir.
-     * --------------------------------------------------------
-     */
     public function EjecutarSimulacion(array $nodos, string $titulo): bool
     {
         $this->resultado = null;
         $this->error = null;
+        $this->usoMotorIA = false;
         $this->tablaSimbolos = new TablaSimbolos();
 
         $estado = [
-            'ambitos'           => [[]],
-            'bacteriasDef'      => [],
-            'antibioticosDef'   => [],
-            'placas'            => [],
-            'poblacionInicial'  => [],
-            'colores'           => [],
-            'colorIdx'          => 0,
-            'relojHoras'        => 0.0,
-            'eventos'           => [],
-            'lineaTiempo'       => [],
-            'bitacora'          => [],
-            'paso'              => 0,
-            'picoPoblacion'     => 0,
-            'horaPico'          => 0.0,
-            'antibioticoActivo' => null,
-            'efectividadActual' => 0.0,
+            'ambitos'            => [[]],
+            'bacteriasDef'       => [],
+            'antibioticosDef'    => [],
+            'placas'             => [],
+            'poblacionInicial'   => [],
+            'colores'            => [],
+            'colorIdx'           => 0,
+            'relojHoras'         => 0.0,
+            'eventos'            => [],
+            'lineaTiempo'        => [],
+            'bitacora'           => [],
+            'paso'               => 0,
+            'picoPoblacion'      => 0,
+            'horaPico'           => 0.0,
+            'antibioticoActivo'  => null,
+            'efectividadActual'  => 0.0,
             'antibioticosUsados' => []
         ];
 
@@ -465,7 +470,8 @@ class Ejecutor
             'parametros' => [
                 'temperatura'        => 37,
                 'duracionTotalHoras' => round($estado['relojHoras'], 2),
-                'capacidadMaxima'    => $capacidadTotal
+                'capacidadMaxima'    => $capacidadTotal,
+                'motorBiologico'     => $this->usoMotorIA ? 'IA RandomForest (Python)' : 'Modelo Matematico (PHP)'
             ],
             'entidades' => [
                 'bacterias'    => $entidadesBacterias,
@@ -604,7 +610,6 @@ class Ejecutor
                     $placa = $nodo['destino']['valor'];
                     $dosis = (float) $this->ResolverValorSim($nodo['valor'], $estado)['valor'];
 
-                    // Convierte dosis a potencia porcentual didactica (0 - 95%)
                     $potenciaNueva = min(95.0, $estado['placas'][$placa]['potencia'] + min(95.0, $dosis * 1.15));
                     $estado['placas'][$placa]['antibiotico'] = $ab;
                     $estado['placas'][$placa]['potencia'] = $potenciaNueva;
@@ -729,8 +734,60 @@ class Ejecutor
                     }
                     $estado['bitacora'][] = sprintf("[%04.1f h] MOSTRAR: %s", $estado['relojHoras'], $msg);
                     break;
+
+                case 'si':
+                    $izq = $this->ObtenerMetricaOValor($nodo['izquierda'], $estado);
+                    $der = $this->ObtenerMetricaOValor($nodo['derecha'], $estado);
+                    $op  = $nodo['operador']['valor'];
+
+                    $cumple = match ($op) {
+                        '>'  => $izq > $der,
+                        '<'  => $izq < $der,
+                        '>=' => $izq >= $der,
+                        '<=' => $izq <= $der,
+                        '==' => abs($izq - $der) < 0.0001,
+                        '!=' => abs($izq - $der) >= 0.0001,
+                        default => false
+                    };
+
+                    if ($cumple) {
+                        $estado['bitacora'][] = sprintf(
+                            "[%04.1f h] CONDICION SI: Cumplida (%.0f %s %.0f). Ejecutando bloque.",
+                            $estado['relojHoras'],
+                            $izq,
+                            $op,
+                            $der
+                        );
+                        $estado['ambitos'][] = [];
+                        $this->EjecutarBloqueSimulacion($nodo['cuerpo'], $estado);
+                        array_pop($estado['ambitos']);
+                    } else {
+                        $estado['bitacora'][] = sprintf(
+                            "[%04.1f h] CONDICION SI: Omitida (%.0f %s %.0f es falso).",
+                            $estado['relojHoras'],
+                            $izq,
+                            $op,
+                            $der
+                        );
+                    }
+                    break;
             }
         }
+    }
+
+    private function ObtenerMetricaOValor(array $token, array $estado): float
+    {
+        if ($token['tipo'] === 'ID') {
+            $nombre = $token['valor'];
+            $totales = $this->TotalesPorBacteria($estado);
+            if (isset($totales[$nombre])) {
+                return (float) $totales[$nombre];
+            }
+            if (isset($estado['placas'][$nombre])) {
+                return (float) ($estado['placas'][$nombre]['nutrientes'] ?? 100.0);
+            }
+        }
+        return (float) $this->ResolverValorSim($token, $estado)['valor'];
     }
 
     private function ResolverValorSim(array $token, array $estado): array
@@ -766,15 +823,17 @@ class Ejecutor
         $abActivo = null;
 
         foreach ($estado['placas'] as $idPlaca => &$placa) {
-            $factorNutrientes = ($placa['nutrientes'] ?? 100.0) / 100.0;
+            $nutrientesPlaca = (float) ($placa['nutrientes'] ?? 100.0);
+            $factorNutrientes = $nutrientesPlaca / 100.0;
             $capacidadEfectiva = max(10.0, (float) $placa['capacidad'] * $factorNutrientes);
             $totalPlaca = array_sum($placa['bacterias']);
             $tasaCrecimiento = 0.34;
             $tasaMuerte = 0.0;
+            $potenciaActual = (float) $placa['potencia'];
 
-            if ($placa['antibiotico'] !== null && $placa['potencia'] > 0.0) {
-                $tasaMuerte = ($placa['potencia'] / 100.0) * 0.56;
-                $placa['potencia'] = max(0.0, $placa['potencia'] * exp(-0.025 * $dtHoras));
+            if ($placa['antibiotico'] !== null && $potenciaActual > 0.0) {
+                $tasaMuerte = ($potenciaActual / 100.0) * 0.56;
+                $placa['potencia'] = max(0.0, $potenciaActual * exp(-0.025 * $dtHoras));
                 if ($placa['potencia'] > $maxEficacia) {
                     $maxEficacia = $placa['potencia'];
                     $abActivo = $placa['antibiotico'];
@@ -785,11 +844,24 @@ class Ejecutor
                 if ($pob <= 0.0) {
                     continue;
                 }
-                $crec = $tasaCrecimiento * $pob * max(0.0, 1.0 - ($totalPlaca / $capacidadEfectiva)) * $dtHoras;
-                $muerte = $tasaMuerte * $pob * $dtHoras;
-                $nuevo = $pob + $crec - $muerte;
-                if ($nuevo < 1.0 && $tasaMuerte > $tasaCrecimiento) {
-                    $nuevo = 0.0;
+                $predIA = $this->ConsultarModeloIA(
+                    37.0,
+                    $nutrientesPlaca,
+                    $potenciaActual,
+                    $pob,
+                    (float) $placa['capacidad']
+                );
+
+                if ($predIA !== null) {
+                    $delta1h = $predIA - $pob;
+                    $nuevo = $pob + ($delta1h * $dtHoras);
+                } else {
+                    $crec = $tasaCrecimiento * $pob * max(0.0, 1.0 - ($totalPlaca / $capacidadEfectiva)) * $dtHoras;
+                    $muerte = $tasaMuerte * $pob * $dtHoras;
+                    $nuevo = $pob + $crec - $muerte;
+                    if ($nuevo < 1.0 && $tasaMuerte > $tasaCrecimiento) {
+                        $nuevo = 0.0;
+                    }
                 }
                 $placa['bacterias'][$bac] = max(0.0, min($capacidadEfectiva, $nuevo));
             }
@@ -798,6 +870,44 @@ class Ejecutor
 
         $estado['antibioticoActivo'] = $abActivo;
         $estado['efectividadActual'] = $maxEficacia;
+    }
+
+    private function ConsultarModeloIA(
+        float $temperatura,
+        float $nutrientes,
+        float $dosis,
+        float $poblacionActual,
+        float $capacidad
+    ): ?float {
+        $payload = json_encode([
+            'temperatura'      => $temperatura,
+            'nutrientes'       => $nutrientes,
+            'dosis'            => $dosis,
+            'poblacion_actual' => $poblacionActual,
+            'capacidad'        => $capacidad
+        ]);
+
+        $contexto = stream_context_create([
+            'http' => [
+                'method'        => 'POST',
+                'header'        => "Content-Type: application/json\r\n",
+                'content'       => $payload,
+                'timeout'       => 0.25,
+                'ignore_errors' => true
+            ]
+        ]);
+
+        $respuesta = @file_get_contents('http://127.0.0.1:5000/predecir', false, $contexto);
+        if (!is_string($respuesta) || $respuesta === '') {
+            return null;
+        }
+
+        $datos = json_decode($respuesta, true);
+        if (is_array($datos) && ($datos['ok'] ?? false) === true && isset($datos['poblacion_siguiente'])) {
+            $this->usoMotorIA = true;
+            return (float) $datos['poblacion_siguiente'];
+        }
+        return null;
     }
 
     private function TotalesPorBacteria(array $estado): array

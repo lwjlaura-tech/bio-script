@@ -25,6 +25,7 @@
       <select id="presetSelect" class="select-control" aria-label="Cargar ejemplo">
         <option value="sim_penicilina">SIMULACION: Penicilina (Válido)</option>
         <option value="sim_repetir">SIMULACION: Dos dosis con repetir (Válido)</option>
+        <option value="sim_condicional">SIMULACION: Control automático con si (Válido)</option>
         <option value="sim_errores">SIMULACION: 10 errores semánticos</option>
         <option value="lab_penicilina">laboratorio: Resistencia AFD (Válido)</option>
         <option value="lab_competencia">laboratorio: Dos bacterias sin curar</option>
@@ -73,6 +74,7 @@
         <div>
           <h2>Vista de simulación</h2>
           <span class="badge badge-info" id="canvasSubtitle">Placa de Petri + Gráfica (600 × 400)</span>
+          <span class="badge badge-neutral hidden" id="engineBadge">Motor: —</span>
         </div>
         <div class="view-switcher" role="group" aria-label="Modo de visualización">
           <button type="button" class="chip active" data-view="mixto">Visual + Texto</button>
@@ -95,7 +97,7 @@
             <button type="button" class="btn btn-sm btn-secondary" id="btnRestart" disabled>⏮ Reiniciar</button>
             <input type="range" id="timeSlider" min="0" max="0" value="0" disabled aria-label="Línea de tiempo">
             <span class="time-readout" id="timeReadout">0.0 h</span>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnSpeed" disabled>1× </button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnSpeed" disabled>1×</button>
           </div>
         </div>
 
@@ -225,6 +227,7 @@
         <div id="ejecucionErrorBox"></div>
         <div class="exec-meta" id="execMeta">
           <span>Estado de ejecución: <strong id="execStatusText">Sin ejecutar</strong></span>
+          <span>Motor biológico: <strong id="execEngineText">—</strong></span>
           <span>Eventos generados: <strong id="execEventsCount">0</strong></span>
           <span>Pasos simulados: <strong id="execStepsCount">0</strong></span>
           <button type="button" class="btn btn-sm btn-secondary" id="btnCopyJson" disabled>Copiar JSON</button>

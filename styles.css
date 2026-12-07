@@ -225,6 +225,12 @@ body {
   color: #7dd3fc;
 }
 
+.badge-ia {
+  background: rgba(139, 92, 246, 0.22);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+}
+
 /* EDITOR */
 .editor-shell {
   display: grid;
@@ -415,6 +421,10 @@ body {
 .log-line.type-tratamiento { color: #7dd3fc; }
 .log-line.type-conclusion { color: #a7f3d0; font-weight: 600; }
 .log-line.type-siembra { color: #fcd34d; }
+.log-line.type-condicion { color: #c4b5fd; }
+.log-line.type-mostrar { color: #e2e8f0; background: rgba(148, 163, 184, 0.08); }
+.log-line.type-aviso { color: #fdba74; }
+.log-line.type-error { color: #fca5a5; }
 
 .empty-msg {
   color: var(--muted);

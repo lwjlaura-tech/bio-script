@@ -59,11 +59,33 @@ class SemanticaSimulacion
         if ($token['tipo'] === 'CADENA') {
             return ['tipo' => 'cadena', 'valor' => $token['valor'], 'inicializado' => true];
         }
-        $simbolo = $this->Buscar($token['valor']);
+
+        $nombre = (string) $token['valor'];
+        if (str_contains($nombre, '.')) {
+            [$entidadNombre, $atributoNombre] = explode('.', $nombre, 2);
+            $entidad = $this->Buscar($entidadNombre);
+            if ($entidad === null) {
+                $this->Error($nodo, $token, 'E_NO_DECLARADO', "El identificador '$nombre' no fue declarado.");
+                return null;
+            }
+            $atributos = $entidad['atributos'] ?? [];
+            if (!array_key_exists($atributoNombre, $atributos)) {
+                $this->Error(
+                    $nodo,
+                    $token,
+                    'E_ATRIBUTO',
+                    "El atributo '$atributoNombre' no existe en '$entidadNombre'."
+                );
+                return null;
+            }
+            return $atributos[$atributoNombre];
+        }
+
+        $simbolo = $this->Buscar($nombre);
         if ($simbolo === null) {
-            $this->Error($nodo, $token, 'E_NO_DECLARADO', "El identificador '{$token['valor']}' no fue declarado.");
+            $this->Error($nodo, $token, 'E_NO_DECLARADO', "El identificador '$nombre' no fue declarado.");
         } elseif (!$simbolo['inicializado']) {
-            $this->Error($nodo, $token, 'E_SIN_VALOR', "La variable '{$token['valor']}' no tiene un valor inicial.");
+            $this->Error($nodo, $token, 'E_SIN_VALOR', "La variable '$nombre' no tiene un valor inicial.");
             return null;
         }
         return $simbolo;
@@ -129,9 +151,25 @@ class SemanticaSimulacion
             );
         } else {
             $this->Resolver($nodo, $nodo['valor']);
-            $dato = ['tipo' => $nodo['clase'], 'valor' => null, 'inicializado' => true];
-            $valorDescriptivo = $nodo['atributo']['valor'] . ': '
-                . $nodo['valor']['valor'] . ' ' . $nodo['unidad']['valor'];
+            $atributoNombre = (string) $nodo['atributo']['valor'];
+            $atributoValor = (float) $nodo['valor']['valor'];
+            $atributoUnidad = (string) $nodo['unidad']['valor'];
+
+            $dato = [
+                'tipo' => $nodo['clase'],
+                'valor' => null,
+                'inicializado' => true,
+                'atributos' => [
+                    $atributoNombre => [
+                        'tipo' => 'numero',
+                        'valor' => $atributoValor,
+                        'unidad' => $atributoUnidad,
+                        'inicializado' => true,
+                    ],
+                ],
+            ];
+            $valorDescriptivo = $atributoNombre . ': '
+                . $nodo['valor']['valor'] . ' ' . $atributoUnidad;
             $this->tablaSimbolos->Insertar(
                 $claveTabla,
                 $valorDescriptivo,
@@ -198,6 +236,14 @@ class SemanticaSimulacion
                 case 'mostrar':
                     $this->Resolver($nodo, $nodo['valor']);
                     break;
+
+                case 'si':
+                    $this->Resolver($nodo, $nodo['izquierda']);
+                    $this->Resolver($nodo, $nodo['derecha']);
+                    $this->ambitos[] = [];
+                    $this->RevisarBloque($nodo['cuerpo']);
+                    array_pop($this->ambitos);
+                    break;
             }
         }
     }
@@ -205,8 +251,8 @@ class SemanticaSimulacion
 
 
 /* ============================================================
- * ANALISIS SEMANTICO (MODO LABORATORIO)
- * ============================================================
+- ANALISIS SEMANTICO (MODO LABORATORIO)
+- ============================================================
  */
 
 function SemanticaLaboratorio(AnalizadorSintactico $parser): array

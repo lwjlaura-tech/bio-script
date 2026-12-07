@@ -33,6 +33,27 @@ SIMULACION "Tratamiento por ciclos" {
     }
 }`,
 
+    sim_condicional: `# Simulacion con monitoreo continuo y disparo condicional de antibiotico
+SIMULACION "Control automatico de brote" {
+    bacteria ecoli { poblacion: 400 celulas }
+    antibiotico ciprofloxacino { concentracion: 50 mg }
+    placa placaControl { capacidad: 7000 celulas }
+    Variable(umbralAlerta, 1400);
+    Variable(dosisChoque, 65);
+
+    sembrar ecoli en placaControl cantidad 400;
+
+    repetir 4 veces {
+        observar 3 h cada 1 h;
+        mostrar placaControl;
+
+        si (ecoli > umbralAlerta) {
+            mostrar "Umbral superado: aplicando dosis de choque";
+            aplicar ciprofloxacino en placaControl dosis dosisChoque;
+        }
+    }
+}`,
+
     sim_errores: `SIMULACION "Errores semanticos de la tabla" {
     bacteria b1 { poblacion: 100 celulas }
     antibiotico a1 { concentracion: 5 mg }
@@ -84,6 +105,7 @@ laboratorio 'Competencia sin antibiotico' {
   const lineNumbers = document.getElementById('lineNumbers');
   const presetSelect = document.getElementById('presetSelect');
   const modeBadge = document.getElementById('modeBadge');
+  const engineBadge = document.getElementById('engineBadge');
   const statusPill = document.getElementById('statusPill');
   const statusText = document.getElementById('statusText');
   const protocolWarning = document.getElementById('protocolWarning');
@@ -126,6 +148,7 @@ laboratorio 'Competencia sin antibiotico' {
   const pillEjecucion = document.getElementById('pillEjecucion');
 
   const execStatusText = document.getElementById('execStatusText');
+  const execEngineText = document.getElementById('execEngineText');
   const execEventsCount = document.getElementById('execEventsCount');
   const execStepsCount = document.getElementById('execStepsCount');
   const execJsonOutput = document.getElementById('execJsonOutput');
@@ -154,6 +177,19 @@ laboratorio 'Competencia sin antibiotico' {
   function setStatus(label, type = '') {
     statusText.textContent = label;
     statusPill.className = 'status-pill' + (type ? ' ' + type : '');
+  }
+
+  function updateEngineBadge(motorNombre) {
+    if (!motorNombre) {
+      engineBadge.classList.add('hidden');
+      execEngineText.textContent = '—';
+      return;
+    }
+    const esIA = motorNombre.toLowerCase().includes('ia');
+    engineBadge.textContent = 'Motor: ' + motorNombre;
+    engineBadge.className = 'badge ' + (esIA ? 'badge-ia' : 'badge-neutral');
+    engineBadge.classList.remove('hidden');
+    execEngineText.textContent = motorNombre;
   }
 
   function updateLineNumbers() {
@@ -228,6 +264,7 @@ laboratorio 'Competencia sin antibiotico' {
     stopPlayback();
     codeEditor.value = '';
     updateLineNumbers();
+    updateEngineBadge(null);
     setStatus('Editor limpio');
     drawIdleCanvas('Escribe o selecciona un ejemplo de BioScript y presiona Ejecutar.');
   });
@@ -724,6 +761,9 @@ laboratorio 'Competencia sin antibiotico' {
       simData = res.ejecucion;
       currentStep = 0;
 
+      const motorUsado = (simData.parametros && simData.parametros.motorBiologico) || 'Modelo Matematico (PHP)';
+      updateEngineBadge(motorUsado);
+
       setPill(pillEjecucion, 'OK', 'ok');
       setStatus(`Ejecutado (${res.modo})`, 'ok');
 
@@ -746,6 +786,9 @@ laboratorio 'Competencia sin antibiotico' {
         if (line.includes('TRATAMIENTO:')) cls += ' type-tratamiento';
         else if (line.includes('CONCLUSION:')) cls += ' type-conclusion';
         else if (line.includes('SIEMBRA:')) cls += ' type-siembra';
+        else if (line.includes('CONDICION SI:')) cls += ' type-condicion';
+        else if (line.includes('MOSTRAR:')) cls += ' type-mostrar';
+        else if (line.includes('AVISO:')) cls += ' type-aviso';
         return `<div class="${cls}">${escapeHtml(line)}</div>`;
       }).join('');
 
@@ -764,6 +807,7 @@ laboratorio 'Competencia sin antibiotico' {
     } else {
       simData = null;
       stopPlayback();
+      updateEngineBadge(null);
       setPill(pillEjecucion, 'DETENIDO', 'err');
 
       execStatusText.textContent = 'No ejecutado (hay errores en fases previas)';
@@ -792,7 +836,7 @@ laboratorio 'Competencia sin antibiotico' {
           true
         );
         simTextLog.innerHTML = (res.errores || []).map(err => `
-          <div class="log-line" style="color:#fca5a5;">
+          <div class="log-line type-error">
             [ERROR ${escapeHtml(err.fase.toUpperCase())}] L${err.linea}:C${err.columna} — ${escapeHtml(err.explicacion)}
           </div>
         `).join('');
@@ -836,8 +880,9 @@ laboratorio 'Competencia sin antibiotico' {
       renderResults(payload.resultado);
     } catch (err) {
       setStatus('Error de conexión', 'error');
+      updateEngineBadge(null);
       drawIdleCanvas(err.message, true);
-      simTextLog.innerHTML = `<div class="log-line" style="color:#fca5a5;">${escapeHtml(err.message)}</div>`;
+      simTextLog.innerHTML = `<div class="log-line type-error">${escapeHtml(err.message)}</div>`;
     } finally {
       btnRun.disabled = false;
     }

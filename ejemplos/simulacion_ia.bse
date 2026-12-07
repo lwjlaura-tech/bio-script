@@ -1,0 +1,10 @@
+SIMULACION "Test Motor IA" {
+    bacteria ecoli { poblacion: 200 celulas }
+    antibiotico amox { concentracion: 60 mg }
+    placa p1 { capacidad: 2000 celulas }
+    nutrientes 80 en p1;
+    sembrar ecoli en p1 cantidad 200;
+    observar 4 h cada 1 h;
+    aplicar amox en p1 dosis 60;
+    observar 4 h cada 1 h;
+}

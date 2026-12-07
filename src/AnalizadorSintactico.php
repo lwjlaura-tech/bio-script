@@ -179,7 +179,7 @@ class AnalizadorSintactico
             TIEMPO      => 'TIEMPO',
             PODER       => 'PODER',
             HORA        => 'HORA',
-            NUTRIENTES => 'NUTRIENTES',
+            NUTRIENTES  => 'NUTRIENTES',
             CADENA      => 'CADENA',
             NUM         => 'NUM',
             ALLAVE      => 'ALLAVE',
@@ -292,7 +292,7 @@ class AnalizadorSintactico
                 ? 'Antes de curar hay que cultivar: abre primero el bloque microscopio.'
                 : 'Lo primero dentro del laboratorio es el bloque microscopio.',
             4  => 'Despues de microscopio se abre una llave.',
-            5  => 'Dentro de microscopio solo va: agregar, temperatura, tiempo, o la llave de cierre.',
+            5  => 'Dentro de microscopio solo va: agregar, temperatura, tiempo, nutrientes, o la llave de cierre.',
             6  => 'Despues de agregar se indica el organismo: bacteria.',
             7  => 'Falta el nombre de la bacteria entre comillas.',
             8  => 'Falta la cantidad de bacterias (un numero).',
@@ -314,12 +314,6 @@ class AnalizadorSintactico
         };
     }
 }
-
-
-/* ============================================================
- * DIAGNOSTICOS Y PARSER MODO SIMULACION
- * ============================================================
- */
 
 function Diagnostico(
     string $fase,
@@ -409,13 +403,18 @@ class ParserSimulacion
         ':'           => 127,
         ','           => 128,
         ';'           => 129,
+        'OP_REL'      => 131,
         'FIN'         => 666,
         'ERROR'       => 999
     ];
 
     public function __construct(string $fuente)
     {
-        $this->fuente = $fuente;
+        $this->fuente = str_replace(
+            ['≤', '≥', '“', '”', '‘', '’'],
+            ['<=', '>=', '"', '"', "'", "'"],
+            $fuente
+        );
     }
 
     public static function CodigoToken(string $tipo): int
@@ -502,18 +501,64 @@ class ParserSimulacion
                 continue;
             }
 
+            if (substr($this->fuente, $posicion, 3) === "\xE2\x89\xA4") {
+                $this->tokens[] = [
+                    'tipo'     => 'OP_REL',
+                    'texto'    => '<=',
+                    'valor'    => '<=',
+                    'linea'    => $linea,
+                    'columna'  => $columna,
+                    'posicion' => $posicion
+                ];
+                $posicion += 3;
+                $columna += 1;
+                continue;
+            }
+
+            if (substr($this->fuente, $posicion, 3) === "\xE2\x89\xA5") {
+                $this->tokens[] = [
+                    'tipo'     => 'OP_REL',
+                    'texto'    => '>=',
+                    'valor'    => '>=',
+                    'linea'    => $linea,
+                    'columna'  => $columna,
+                    'posicion' => $posicion
+                ];
+                $posicion += 3;
+                $columna += 1;
+                continue;
+            }
+
+            $dosChars = substr($this->fuente, $posicion, 2);
+            if (in_array($dosChars, ['>=', '<=', '==', '!='], true)) {
+                $this->tokens[] = [
+                    'tipo'     => 'OP_REL',
+                    'texto'    => $dosChars,
+                    'valor'    => $dosChars,
+                    'linea'    => $linea,
+                    'columna'  => $columna,
+                    'posicion' => $posicion
+                ];
+                $posicion += 2;
+                $columna += 2;
+                continue;
+            }
+
             $caracter = $this->fuente[$posicion];
             $tipo = '';
 
-            if ($caracter === '"' || $caracter === "'") {
+            if ($caracter === '>' || $caracter === '<') {
+                $m = [$caracter];
+                $tipo = 'OP_REL';
+            } elseif ($caracter === '"' || $caracter === "'") {
                 $patron = $caracter === '"' ? '/\G"[^"\r\n]*"/' : "/\G'[^'\r\n]*'/";
                 if (!preg_match($patron, $this->fuente, $m, 0, $posicion)) {
                     $errToken = [
-                        'tipo' => 'ERROR',
-                        'texto' => $caracter,
-                        'valor' => $caracter,
-                        'linea' => $linea,
-                        'columna' => $columna,
+                        'tipo'     => 'ERROR',
+                        'texto'    => $caracter,
+                        'valor'    => $caracter,
+                        'linea'    => $linea,
+                        'columna'  => $columna,
                         'posicion' => $posicion
                     ];
                     $this->tokens[] = $errToken;
@@ -530,18 +575,18 @@ class ParserSimulacion
                 $tipo = 'CADENA';
             } elseif (preg_match('/\G-?[0-9]+(?:\.[0-9]+)?/', $this->fuente, $m, 0, $posicion)) {
                 $tipo = 'NUM';
-            } elseif (preg_match('/\G[A-Za-z_][A-Za-z_0-9]*/', $this->fuente, $m, 0, $posicion)) {
+            } elseif (preg_match('/\G[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*/', $this->fuente, $m, 0, $posicion)) {
                 $tipo = in_array($m[0], self::RESERVADAS, true) ? $m[0] : 'ID';
             } elseif (str_contains('{}():,;', $caracter)) {
                 $m = [$caracter];
                 $tipo = $caracter;
             } else {
                 $errToken = [
-                    'tipo' => 'ERROR',
-                    'texto' => $caracter,
-                    'valor' => $caracter,
-                    'linea' => $linea,
-                    'columna' => $columna,
+                    'tipo'     => 'ERROR',
+                    'texto'    => $caracter,
+                    'valor'    => $caracter,
+                    'linea'    => $linea,
+                    'columna'  => $columna,
                     'posicion' => $posicion
                 ];
                 $this->tokens[] = $errToken;
@@ -564,11 +609,11 @@ class ParserSimulacion
         }
 
         $this->tokens[] = [
-            'tipo' => 'FIN',
-            'texto' => '',
-            'valor' => '',
-            'linea' => $linea,
-            'columna' => $columna,
+            'tipo'     => 'FIN',
+            'texto'    => '',
+            'valor'    => '',
+            'linea'    => $linea,
+            'columna'  => $columna,
             'posicion' => $posicion
         ];
     }
@@ -704,6 +749,17 @@ class ParserSimulacion
                 $this->ConsumirConEstado('MOS_FIN', 'BLOQUE', ';');
                 break;
 
+            case 'si':
+                $this->ConsumirConEstado('BLOQUE', 'SI_PAR_A', 'si');
+                $this->ConsumirConEstado('SI_PAR_A', 'SI_IZQ', '(');
+                $nodo['izquierda'] = $this->ConsumirConEstado('SI_IZQ', 'SI_OP', 'ID', 'NUM');
+                $nodo['operador']  = $this->ConsumirConEstado('SI_OP', 'SI_DER', 'OP_REL');
+                $nodo['derecha']   = $this->ConsumirConEstado('SI_DER', 'SI_PAR_C', 'ID', 'NUM');
+                $this->ConsumirConEstado('SI_PAR_C', 'SI_LLAVE_A', ')');
+                $this->ConsumirConEstado('SI_LLAVE_A', 'BLOQUE', '{');
+                $nodo['cuerpo'] = $this->Bloque();
+                break;
+
             default:
                 $this->RegistrarPaso('BLOQUE', $inicio, null);
                 throw new FalloSimulacion(Diagnostico(
@@ -712,8 +768,8 @@ class ParserSimulacion
                     $inicio['linea'],
                     $inicio['columna'],
                     $inicio['texto'],
-                    'Instruccion fuera de las ramas implementadas. Se admiten entidades, Variable, '
-                        . 'sembrar, aplicar, esperar, observar y repetir.'
+                    'Instruccion no reconocida en SIMULACION. Se admiten entidades, Variable, '
+                        . 'sembrar, aplicar, esperar, observar, repetir, nutrientes, mostrar y si.'
                 ));
         }
 

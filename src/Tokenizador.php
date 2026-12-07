@@ -13,7 +13,11 @@ class Tokenizador
         string $codigo,
         TablaLexica $tablaLexica
     ) {
-        $this->codigo = $codigo;
+        $this->codigo = str_replace(
+            ['≤', '≥', '“', '”', '‘', '’'],
+            ['<=', '>=', '"', '"', "'", "'"],
+            $codigo
+        );
         $this->tablaLexica = $tablaLexica;
     }
 
@@ -28,6 +32,16 @@ class Tokenizador
         $lineaInicial = $this->linea;
         $columnaInicial = $this->columna;
         $caracter = $this->codigo[$this->indice];
+
+        if ($caracter === '.') {
+            $this->Avanzar();
+            return new Token(
+                defined('PUNTO') ? PUNTO : '.',
+                '.',
+                $lineaInicial,
+                $columnaInicial
+            );
+        }
 
         if (ctype_alpha($caracter)) {
             $lexema = $this->LeerIdentificador();
@@ -289,12 +303,10 @@ class Tokenizador
     }
 }
 
-
 /* ============================================================
- * ANALIZADOR SINTACTICO (AFD 24 x 17 PARA MODO LABORATORIO)
- * ============================================================
+- ANALIZADOR SINTACTICO (AFD 24 x 17 PARA MODO LABORATORIO)
+- ============================================================
  */
-
 
 function TokenizarLaboratorio(string $fuente, TablaLexica $tablaLexica): array
 {
