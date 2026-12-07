@@ -1,0 +1,14 @@
+laboratorio 'Cultivo con Nutrientes Bajos' {
+    microscopio {
+        agregar bacteria 'E.coli' 500;
+        temperatura 37;
+        nutrientes 25;
+        tiempo 20;
+    }
+    curar {
+        antibiotico 'Penicilina';
+        poder 60;
+        hora 8;
+    }
+    observar;
+}
