@@ -1,0 +1,9 @@
+SIMULACION "Prueba Nutrientes y Mostrar" {
+    bacteria b1 { poblacion: 200 celulas }
+    placa p1 { capacidad: 2000 celulas }
+    nutrientes 30 en p1;
+    sembrar b1 en p1 cantidad 200;
+    mostrar "Inicio de observacion";
+    observar 6 h cada 2 h;
+    mostrar p1;
+}
