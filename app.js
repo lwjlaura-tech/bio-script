@@ -2,7 +2,35 @@
   'use strict';
 
   const PRESETS = {
-    sim_penicilina: `# Simulacion valida con entidades, variable, siembra y antibiotico
+        lambda_salmonella: [
+    '# Simulación de infección viral en cultivo con restricción nutricional (Medio Mínimo M9)',
+    'SIMULACION "Fago Lambda y Salmonella en Medio Minimo" {',
+    '    bacteria salmonella { poblacion: 500 celulas }',
+    '    virus fagoLambda { poblacion: 90 celulas }',
+    '    placa petri_m9 { capacidad: 4000 celulas }',
+    '',
+    '    nutrientes 45 en petri_m9;',
+    '    sembrar salmonella en petri_m9 cantidad 500;',
+    '    sembrar fagoLambda en petri_m9 cantidad 90;',
+    '    observar 8 h cada 1 h;',
+    '}'
+  ].join('\n'),
+  coinfeccion: [
+    '# Simulación válida de coinfección: bacteria + bacteriófago + antibiótico',
+    'SIMULACION "Coinfeccion Bacteria y Virus" {',
+    '    bacteria ecoli { poblacion: 600 celulas }',
+    '    virus fagoT4 { poblacion: 120 celulas }',
+    '    antibiotico penicilina { concentracion: 65 mg }',
+    '    placa petril { capacidad: 5000 celulas }',
+    '',
+    '    sembrar ecoli en petril cantidad 600;',
+    '    sembrar fagoT4 en petril cantidad 120;',
+    '    observar 4 h cada 1 h;',
+    '    aplicar penicilina en petril dosis 75;',
+    '    observar 6 h cada 1 h;',
+    '}'
+  ].join('\n'),
+  sim_penicilina: `# Simulacion valida con entidades, variable, siembra y antibiotico
 SIMULACION "Resistencia a la Penicilina" {
     bacteria ecoli { poblacion: 500 celulas }
     antibiotico penicilina { concentracion: 60 mg }
@@ -441,6 +469,15 @@ laboratorio 'Competencia sin antibiotico' {
       }
     }
 
+        const totalPob3D = Object.values(frame.poblaciones || {}).reduce((acc, v) => acc + Number(v || 0), 0);
+    const abxActivo3D = Boolean(
+      (Array.isArray(frame.antibioticos) && frame.antibioticos.length > 0) ||
+      /aplicar|antibiotico|dosis/i.test(frame.nota || '')
+    );
+    window.__ultimoEstado3D = { poblaciones: frame.poblaciones || {}, poblacion: totalPob3D, antibioticoActivo: abxActivo3D, hora: frame.hora };
+    if (typeof window.actualizarEscena3D === 'function') {
+      window.actualizarEscena3D(window.__ultimoEstado3D);
+    }
     // Dibujar Canvas 600 x 400
     ctx.clearRect(0, 0, 600, 400);
     ctx.fillStyle = '#070d19';
@@ -892,3 +929,22 @@ laboratorio 'Competencia sin antibiotico' {
   loadPreset('sim_penicilina');
   drawIdleCanvas('Presiona "Ejecutar" para analizar el código y visualizar la simulación.');
 })();
+document.addEventListener('DOMContentLoaded', () => {
+  const btn3D = document.getElementById('btnToggle3D');
+  const canvas = document.getElementById('simCanvas');
+  const visor3d = document.getElementById('visor3d');
+  if (!btn3D || !canvas || !visor3d) return;
+
+  let activo3D = false;
+  btn3D.addEventListener('click', () => {
+    activo3D = !activo3D;
+    canvas.style.display = activo3D ? 'none' : 'block';
+    visor3d.style.display = activo3D ? 'block' : 'none';
+    btn3D.classList.toggle('active', activo3D);
+    btn3D.textContent = activo3D ? 'Volver a 2D' : 'Placa 3D';
+    if (activo3D && typeof window.actualizarEscena3D === 'function') {
+      window.actualizarEscena3D(window.__ultimoEstado3D || { poblacion: 500, antibioticoActivo: false });
+      window.dispatchEvent(new Event('resize'));
+    }
+  });
+});

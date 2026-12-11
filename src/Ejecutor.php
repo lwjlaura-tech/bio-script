@@ -368,6 +368,7 @@ class Ejecutor
         $estado = [
             'ambitos'            => [[]],
             'bacteriasDef'       => [],
+            'virusDef'           => [],
             'antibioticosDef'    => [],
             'placas'             => [],
             'poblacionInicial'   => [],
@@ -500,6 +501,27 @@ class Ejecutor
             $clase = $nodo['clase'];
 
             switch ($clase) {
+                case 'virus':
+                    $id = $nodo['nombre']['valor'];
+                    $val = (float) $nodo['valor']['valor'];
+                    $uni = $nodo['unidad']['valor'];
+                    $estado['bacteriasDef'][$id] = ['valor' => $val, 'unidad' => $uni];
+                    $estado['virusDef'][$id] = true;
+                    if (!isset($estado['colores'][$id])) {
+                        $estado['colores'][$id] = self::PALETA[$estado['colorIdx'] % count(self::PALETA)];
+                        $estado['colorIdx']++;
+                    }
+                    $this->tablaSimbolos->Insertar($id, "$val $uni", 'declarado', 'virus', 101);
+                    $estado['bitacora'][] = sprintf(
+                        "[%04.1f h] ENTIDAD: Virus '%s' declarado (%s: %s %s).",
+                        $estado['relojHoras'],
+                        $id,
+                        $nodo['atributo']['valor'],
+                        $val,
+                        $uni
+                    );
+                    break;
+
                 case 'bacteria':
                     $id = $nodo['nombre']['valor'];
                     $val = (float) $nodo['valor']['valor'];
@@ -827,12 +849,13 @@ class Ejecutor
             $factorNutrientes = $nutrientesPlaca / 100.0;
             $capacidadEfectiva = max(10.0, (float) $placa['capacidad'] * $factorNutrientes);
             $totalPlaca = array_sum($placa['bacterias']);
-            $tasaCrecimiento = 0.34;
+            $tasaCrecimiento = isset($esVirus) && $esVirus ? ($hayHuespedes ? 0.48 : 0.06) : 0.34;
             $tasaMuerte = 0.0;
             $potenciaActual = (float) $placa['potencia'];
 
             if ($placa['antibiotico'] !== null && $potenciaActual > 0.0) {
-                $tasaMuerte = ($potenciaActual / 100.0) * 0.56;
+                $tasaMuerteBase = ($potenciaActual / 100.0) * 0.56;
+                $tasaMuerte = $tasaMuerteBase;
                 $placa['potencia'] = max(0.0, $potenciaActual * exp(-0.025 * $dtHoras));
                 if ($placa['potencia'] > $maxEficacia) {
                     $maxEficacia = $placa['potencia'];
@@ -840,7 +863,24 @@ class Ejecutor
                 }
             }
 
+            $hayHuespedes = false;
+            $totalVirusPlaca = 0.0;
+            foreach ($placa['bacterias'] as $org => $cantOrg) {
+                if (isset($estado['virusDef'][$org])) {
+                    $totalVirusPlaca += $cantOrg;
+                } elseif ($cantOrg > 0.0) {
+                    $hayHuespedes = true;
+                }
+            }
+            $tasaLisis = $totalVirusPlaca > 0.0 ? min(0.45, ($totalVirusPlaca / $capacidadEfectiva) * 1.4) : 0.0;
+
             foreach ($placa['bacterias'] as $bac => $pob) {
+                $esVirus = isset($estado['virusDef'][$bac]);
+                if ($esVirus) {
+                    $tasaMuerte = 0.0;
+                } else {
+                    $tasaMuerte = (isset($tasaMuerteBase) ? $tasaMuerteBase : 0.0) + $tasaLisis;
+                }
                 if ($pob <= 0.0) {
                     continue;
                 }

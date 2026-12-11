@@ -188,6 +188,7 @@ class SemanticaSimulacion
             $clase = $nodo['clase'];
             switch ($clase) {
                 case 'bacteria':
+                case 'virus':
                 case 'antibiotico':
                 case 'placa':
                 case 'Variable':
@@ -197,6 +198,12 @@ class SemanticaSimulacion
                 case 'sembrar':
                 case 'aplicar':
                     $tipo = $clase === 'sembrar' ? 'bacteria' : 'antibiotico';
+                    if ($clase === 'sembrar' && isset($nodo['origen']['valor'])) {
+                        $simOrigen = $this->tablaSimbolos->Buscar($nodo['origen']['valor']);
+                        if ($simOrigen !== null && ($simOrigen['tipo'] ?? '') === 'virus') {
+                            $tipo = 'virus';
+                        }
+                    }
                     $parametro = $clase === 'sembrar' ? 'cantidad' : 'dosis';
                     $this->ExigirTipo($nodo, $nodo['origen'], $tipo);
                     $this->ExigirTipo($nodo, $nodo['destino'], 'placa');

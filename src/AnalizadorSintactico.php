@@ -173,7 +173,8 @@ class AnalizadorSintactico
             CURAR       => 'CURAR',
             AGREGAR     => 'AGREGAR',
             OBSERVAR    => 'OBSERVAR',
-            BACTERIA    => 'BACTERIA',
+            BACTERIA    => 'bacteria',
+        'virus',
             ANTIBIOTICO => 'ANTIBIOTICO',
             TEMPERATURA => 'TEMPERATURA',
             TIEMPO      => 'TIEMPO',
@@ -350,6 +351,7 @@ class ParserSimulacion
     private const RESERVADAS = [
         'SIMULACION',
         'bacteria',
+        'virus',
         'antibiotico',
         'placa',
         'Variable',
@@ -374,6 +376,7 @@ class ParserSimulacion
     private const CODIGOS_TOKEN = [
         'SIMULACION'  => 100,
         'bacteria'    => 101,
+        'virus'       => 101,
         'antibiotico' => 102,
         'placa'       => 103,
         'Variable'    => 104,
@@ -680,6 +683,7 @@ class ParserSimulacion
 
         switch ($clase) {
             case 'bacteria':
+            case 'virus':
             case 'antibiotico':
             case 'placa':
                 $this->ConsumirConEstado('BLOQUE', 'ENTIDAD_ID', $clase);
