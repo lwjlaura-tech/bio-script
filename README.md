@@ -1,42 +1,45 @@
-# BioScript IDE — Entorno Web de Simulación Microbiológica
+# 🧬 BioScript IDE — Simulador Microbiológico & Lenguaje de Dominio Específico (DSL)
 
-Proyecto completo de compilador e intérprete para **BioScript EDU** (modos `SIMULACION` y `laboratorio`), siguiendo la arquitectura de los manuales de **Análisis Semántico** (`TablaSimbolos`) y **Ejecución** (`Ejecutor` → JSON → Canvas + Bitácora textual).
+**BioScript IDE** es un entorno web interactivo que integra un compilador completo (**Léxico, Sintáctico, Semántico y Ejecutor**) junto con un motor de simulación biológica en tiempo real, visualización **2D/3D (Three.js)** y un **Banco de Entidades** para experimentar con bacterias, bacteriófagos (virus), antibióticos y nutrientes.
 
-## Contenido del paquete
+## ✨ Características Principales
 
-- `index.html` — Interfaz web del IDE (editor con números de línea, vista de simulación visual + texto y 4 pestañas de resultados del intérprete).
-- `styles.css` — Hoja de estilos responsiva.
-- `app.js` — Controlador del IDE, conexión `fetch` hacia `api.php`, reproductor paso a paso, placa de Petri + gráfica en Canvas y bitácora textual.
-- `api.php` — Endpoint JSON (`POST`) que ejecuta las 4 fases desde `bioscript.php`.
-- `bioscript.php` — Motor completo en PHP 8+:
-  - Análisis léxico (`Tokenizador` / `ParserSimulacion`)
-  - Análisis sintáctico (AFD `24 × 17` para `laboratorio` y parser con seguimiento de estados para `SIMULACION`)
-  - Análisis semántico (`TablaSimbolos`, `SemanticaLaboratorio` y `SemanticaSimulacion`)
-  - Ejecución (`Ejecutor` para ambos modos, generando eventos, línea de tiempo y bitácora textual)
-- `ejemplos/` — Archivos `.bse` de prueba para consola o navegador.
+* **Compilador DSL Completo en PHP:** Análisis léxico (línea/columna), sintáctico (transiciones de estado), semántico (tabla de símbolos y verificación de tipos) y ejecutor biológico dinámico.
+* **Visor 3D Interactivo (`visor3d.js`):** Placa de Petri en Three.js con esferas bacterianas (`#00FF88`), icosaedros virales (`#FF2A6D`), halos de antibiótico y control de reproducción por hora.
+* **Banco de Entidades (`catalogo.js`):** Inserción directa en el código de cepas (*E. coli*, *S. aureus*, *Salmonella*, *Lactobacillus*), virus (*Fago T4*, *Fago Lambda*, *Adenovirus*), antibióticos (*Penicilina*, *Ciprofloxacino*, *Amoxicilina*) y medios nutritivos.
 
-## Cómo ejecutarlo en Windows (XAMPP)
+## 🧪 Ejemplo de Sintaxis BioScript DSL
 
-1. Descomprime la carpeta `bioscript_ide` dentro de `C:\xampp\htdocs\`.
-2. Inicia **Apache** en el Panel de Control de XAMPP.
-3. Abre en tu navegador:
-   `http://localhost/bioscript_ide/`
-4. Presiona **▶ Ejecutar** (o `Ctrl + Enter`).
+```bioscript
+SIMULACION "Coinfeccion Bacteria y Virus" {
+    bacteria ecoli { poblacion: 600 celulas }
+    virus fagoT4 { poblacion: 120 celulas }
+    antibiotico penicilina { concentracion: 65 mg }
+    placa petril { capacidad: 5000 celulas }
 
-## Cómo ejecutarlo con el servidor integrado de PHP
+    nutrientes 120 en petril;
+    sembrar ecoli en petril cantidad 600;
+    sembrar fagoT4 en petril cantidad 120;
+    observar 4 h cada 1 h;
+    aplicar penicilina en petril dosis 75;
+    observar 6 h cada 1 h;
+}
+```
 
-Desde PowerShell o CMD dentro de la carpeta `bioscript_ide`:
+## 🚀 Ejecución Local
 
 ```bash
+git clone https://github.com/lwjlaura-tech/bio-script.git
+cd bio-script
 php -S localhost:8000
 ```
 
-Luego abre `http://localhost:8000` en tu navegador.
-
-## Uso por consola (CLI)
+## ☁️ Despliegue con Docker (Render / Railway)
 
 ```bash
-php bioscript.php
-php bioscript.php ejemplos/simulacion_penicilina.bse
-php bioscript.php ejemplos/laboratorio_penicilina.bse
+docker build -t bioscript-ide .
+docker run -p 8000:8000 bioscript-ide
 ```
+
+## 👥 Equipo de Desarrollo
+* Sebastian · Wily · Alexys — *Ingeniería de Sistemas · Compiladores*
